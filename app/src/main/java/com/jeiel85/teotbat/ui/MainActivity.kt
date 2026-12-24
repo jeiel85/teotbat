@@ -103,8 +103,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { sound.release(); super.onDestroy() }
 }
 
-private val WORDS = listOf("한 줄씩 채우니 밭이 환해져요.", "막히면 새 모종이 와요, 걱정 말아요.", "빈 자리도 밭의 일부예요.", "오늘 심은 것이 내일 피어요.", "천천히 가꿔도 꽃은 펴요.")
-
 private class Fly(var at: Offset, val speed: Offset, var life: Float, val size: Float, val beat: Float)
 private class Bloom(val cell: Int, var age: Float)
 
@@ -238,7 +236,7 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
         AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).fillMaxWidth(if (wide) .42f else 1f), enter = slideInVertically { it / 2 } + fadeIn()) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
                 Text("꽃줄 ${bed.goal}줄이\n활짝 피었어요", color = season.ink, fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                Text(WORDS[bed.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = season.ink, fontSize = 16.sp)
+                Spacer(Modifier.height(20.dp))
                 Button(next, Modifier.widthIn(max = 360.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(season.ink, season.ground)) { Text("다음 텃밭으로", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }
