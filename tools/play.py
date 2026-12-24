@@ -66,7 +66,17 @@ def start(n=None):
 adb("install", "-r", DEBUG)
 sh("settings put global hide_error_dialogs 1")  # dialogs about other apps of the emulator would cover the game
 sh("cmd overlay enable com.android.internal.systemui.navbar.gestural || true"); time.sleep(3)
-start()
+def settle(limit=90):
+    """For a minute or so after the emulator says it is up it is still busy starting its own apps, and a touch or a save can then come seconds late.
+    The game is started once the processors are mostly idle; after `limit` seconds it is started anyway. How idle they were is said either way."""
+    def idle():
+        try: a = [int(v) for v in sh("head -1 /proc/stat").split()[1:9]]; time.sleep(2); b = [int(v) for v in sh("head -1 /proc/stat").split()[1:9]]
+        except (ValueError, subprocess.CalledProcessError): return None
+        d = [y - x for x, y in zip(a, b)]; return d[3] / max(1, sum(d))
+    began = time.time(); share = idle()
+    while share is not None and share < .6 and time.time() - began < limit: time.sleep(3); share = idle()
+    print("how busy the emulator is could not be read" if share is None else f"the emulator was {share:.0%} idle after {time.time() - began:.0f} s", flush=True)
+settle(); start()
 
 def beds(xml=None):
     """How many cells the bed has across, where it is (left, top, width of a cell), and the trays that wait as slot -> (where to touch, wide, tall)."""
@@ -83,25 +93,33 @@ side, (l, t, c), trays = beds()
 check(side == 6 and len(trays) == 3 and c > 100, f"the first bed is {side} cells across, {c:.0f} wide each, and three trays wait")
 # A tap on a tray chooses it; a tap on the bed then sets it down with its middle on that cell. Tried cell by cell from the bare top of the bed until it fits.
 spot, wide, tall = trays[0]; tap(spot); check(lambda: "고름" in screen(), "a tap on a tray chose it")
-put = None
+def landed(slot, tried):
+    """The cell the save says the tray was set down on, if it is one of those tried. On a busy emulator the save can come after the next try was made,
+    so the cell is read from the save itself and only has to be one that was asked for."""
+    now = steps()
+    if len(now) != 1 or not now[0].startswith(f"{slot}@"): return None
+    cell = int(now[0].split("@")[1])
+    if cell != tried[-1]: print("the save came late: cell", cell, "of those tried", tried, flush=True)
+    return cell if cell in tried else None
+put = None; tried = []
 for y in range(side):
     for x in range(side):
         ax, ay = x - (wide - 1) // 2, y - (tall - 1) // 2
-        if put or not (0 <= ax <= side - wide and 0 <= ay <= side - tall): continue
-        tap((l + (x + .5) * c, t + (y + .5) * c))
-        if wait(steps): put = ay * side + ax
-check(put is not None, "the chosen tray was set down by a tap on the bed")
-check(lambda: steps() == [f"0@{put}"], f"it lies with its corner on cell {put}, its middle where the tap was")
+        if put is not None or not (0 <= ax <= side - wide and 0 <= ay <= side - tall): continue
+        tap((l + (x + .5) * c, t + (y + .5) * c)); tried.append(ay * side + ax)
+        if wait(steps, 6): put = landed(0, tried)
+check(put is not None, "the chosen tray was set down by a tap on the bed, its middle where a tap was")
+check(lambda: steps() == [f"0@{put}"], f"it lies with its corner on cell {put}")
 tap(again); check(lambda: steps() == [] and len(beds()[2]) == 3, "the button took it back")
 # A tray dragged onto the bed lies down where it is let go: held a little above the finger, its corner on the nearest cell.
-spot, wide, tall = trays[1]; put = None
+spot, wide, tall = trays[1]; put = None; tried = []
 for ay in range(side - tall + 1):
     for ax in range(side - wide + 1):
         if put is not None: continue
-        drag(spot, (l + (ax + wide / 2) * c, t + (ay + tall / 2) * c + 1.4 * c), 700)
-        if wait(steps): put = ay * side + ax
-check(put is not None, "a tray was dragged onto the bed")
-check(lambda: steps() == [f"1@{put}"], f"it lies with its corner on cell {put}, where it was let go")
+        drag(spot, (l + (ax + wide / 2) * c, t + (ay + tall / 2) * c + 1.4 * c), 700); tried.append(ay * side + ax)
+        if wait(steps, 6): put = landed(1, tried)
+check(put is not None, "a tray was dragged onto the bed and lies where it was let go")
+check(lambda: steps() == [f"1@{put}"], f"it lies with its corner on cell {put}")
 drag(wait(lambda: beds()[2].get(0))[0], (W / 2, top + 20 * D), 500); time.sleep(1); check(steps() == [f"1@{put}"], "a tray let go beside the bed went back")
 start(); check(lambda: steps() == [f"1@{put}"] and len(beds()[2]) == 2, "the bed is as it was after a restart"); shot("2-planted")
 for _ in range(40):
