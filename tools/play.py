@@ -39,6 +39,11 @@ def check(ok, what, seconds=6):
         ok = good
     print("ok" if ok else "FAILED", what, flush=True)
     if not ok: shot("failed"); raise SystemExit(what)
+def wait(f, seconds=4):
+    """What f gives, asked again for a few seconds while it gives nothing: the save and the screen reader's tree both lag a little behind a touch."""
+    end = time.time() + seconds; v = f()
+    while not v and time.time() < end: time.sleep(.5); v = f()
+    return v
 BULB = "하나 놓아 주기"; W = 1080; bar, gap = 60 * D, 20 * D; top, low = 128, 63
 def measure(xml):
     """Where things are is taken from the game's own screen: the bars of the emulator are not always there, and then everything lies a little lower."""
@@ -84,7 +89,7 @@ for y in range(side):
         ax, ay = x - (wide - 1) // 2, y - (tall - 1) // 2
         if put or not (0 <= ax <= side - wide and 0 <= ay <= side - tall): continue
         tap((l + (x + .5) * c, t + (y + .5) * c))
-        if 0 not in beds()[2]: put = ay * side + ax
+        if wait(steps): put = ay * side + ax
 check(put is not None, "the chosen tray was set down by a tap on the bed")
 check(lambda: steps() == [f"0@{put}"], f"it lies with its corner on cell {put}, its middle where the tap was")
 tap(again); check(lambda: steps() == [] and len(beds()[2]) == 3, "the button took it back")
@@ -94,11 +99,11 @@ for ay in range(side - tall + 1):
     for ax in range(side - wide + 1):
         if put is not None: continue
         drag(spot, (l + (ax + wide / 2) * c, t + (ay + tall / 2) * c + 1.4 * c), 700)
-        if 1 not in beds()[2]: put = ay * side + ax
+        if wait(steps): put = ay * side + ax
 check(put is not None, "a tray was dragged onto the bed")
 check(lambda: steps() == [f"1@{put}"], f"it lies with its corner on cell {put}, where it was let go")
-drag(beds()[2][0][0], (W / 2, top + 20 * D), 500); check(steps() == [f"1@{put}"], "a tray let go beside the bed went back")
-start(); check(steps() == [f"1@{put}"] and len(beds()[2]) == 2, "the bed is as it was after a restart"); shot("2-planted")
+drag(wait(lambda: beds()[2].get(0))[0], (W / 2, top + 20 * D), 500); time.sleep(1); check(steps() == [f"1@{put}"], "a tray let go beside the bed went back")
+start(); check(lambda: steps() == [f"1@{put}"] and len(beds()[2]) == 2, "the bed is as it was after a restart"); shot("2-planted")
 for _ in range(40):
     if "다음 텃밭으로" in screen(): break
     for _ in range(3): tap(bulb)   # help sets a tray down, or brings new trays when none fits

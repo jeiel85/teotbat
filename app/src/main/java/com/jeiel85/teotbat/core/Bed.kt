@@ -31,7 +31,7 @@ class Bed(val number: Int) {
         // The rest of the bed is bare: every tray finds room at the start.
         val rows = if (number <= 2) 1 else if (number <= 12) 2 else 2 + number % 2
         for (y in side - rows until side) {
-            val half = (side + 1) / 2; val gaps = HashSet<Int>(); repeat(1 + random.nextInt(2)) { gaps += random.nextInt(half) }
+            val half = (side + 1) / 2; val gaps = HashSet<Int>(); repeat(if (side >= 8) 1 + random.nextInt(2) else 1) { gaps += random.nextInt(half) }
             for (x in 0 until half) if (x !in gaps) { val kind = 1 + random.nextInt(KINDS); start[y * side + x] = kind; start[y * side + side - 1 - x] = kind }
         }
     }

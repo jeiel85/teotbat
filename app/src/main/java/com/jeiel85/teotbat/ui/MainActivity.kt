@@ -231,8 +231,9 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
                 if (version >= 0 && tending.stuck) "놓을 자리가 없어요. 전구를 누르면 새 모종판이 와요"
                 else if (bed.number < 3) "모종판을 끌어다 밭에 놓아요. 한 줄이 가득 차면 꽃이 피어요" else "",
                 Modifier.weight(1f).padding(start = 4.dp), color = season.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Tool(Icons.AutoMirrored.Outlined.Undo, "하나 되돌리기", season.ink) { if (tending.undo()) { blooms.clear(); picked = -1; version++; save(tending.log); sound.tok(.18f) } }
-            Tool(Icons.Outlined.Lightbulb, "하나 놓아 주기", season.ink) { val h = tending.hint(); if (h != null) put(h.first, h.second) else if (tending.swap()) { picked = -1; version++; save(tending.log); sound.tok(.2f) } }
+            // While a tray is in the hand the buttons wait: the bed does not change under it.
+            Tool(Icons.AutoMirrored.Outlined.Undo, "하나 되돌리기", season.ink) { if (dragged < 0 && tending.undo()) { blooms.clear(); picked = -1; version++; save(tending.log); sound.tok(.18f) } }
+            Tool(Icons.Outlined.Lightbulb, "하나 놓아 주기", season.ink) { val h = if (dragged < 0) tending.hint() else return@Tool; if (h != null) put(h.first, h.second) else if (tending.swap()) { picked = -1; version++; save(tending.log); sound.tok(.2f) } }
         }
         AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).fillMaxWidth(if (wide) .42f else 1f), enter = slideInVertically { it / 2 } + fadeIn()) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
