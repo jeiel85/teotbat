@@ -149,6 +149,7 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
         }
 
         LaunchedEffect(w, h) {
+            dragged = -1
             var last = 0L
             while (true) withFrameNanos { t ->
                 val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(.04f); last = t
@@ -165,7 +166,8 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = told }.pointerInput(w, h) {
             awaitEachGesture {
                 val down = awaitFirstDown(); if (finished) return@awaitEachGesture
-                down.consume(); var far = false; var taken = false
+                // A drag that was broken off, by a turn of the screen for one, leaves nothing in the hand.
+                down.consume(); dragged = -1; var far = false; var taken = false
                 val from = (0..2).firstOrNull { slot(it).contains(down.position) && tending.trays[it] != null } ?: -1
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -197,7 +199,8 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
             // Where the tray under the finger would lie, when it fits there.
             if (dragged >= 0) tending.trays[dragged]?.let { p -> plot.corner(p, held(finger))?.takeIf { tending.fits(p, it) }?.let { at -> for ((dx, dy) in p.cells) drawRoundRect(season.ink.copy(alpha = .22f), plot.at(at + dy * bed.side + dx) - Offset(c * .44f, c * .44f), Size(c * .88f, c * .88f), CornerRadius(c * .18f)) } }
             for (b in blooms) if (b.age > 0f) flower(b.cell, plot.at(b.cell), c, b.age)
-            for (k in 0..2) {
+            // When the bed is done the trays that are left go: the closing words stand where they waited.
+            if (!finished) for (k in 0..2) {
                 val p = tending.trays[k] ?: continue; val s = slot(k)
                 if (k == picked) drawRoundRect(season.ink.copy(alpha = .14f), s.topLeft + Offset(4 * px, 4 * px), Size(s.width - 8 * px, s.height - 8 * px), CornerRadius(16 * px))
                 if (k == dragged) tray(p, held(finger), c, .95f)
@@ -219,7 +222,7 @@ private fun Play(tending: Tending, sound: Sound, soundOn: Boolean, setSound: () 
         }
         Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${bed.number}번째 텃밭", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = season.ink)
-            Text(if (version >= 0) "꽃줄 ${tending.lines}/${bed.goal} · ${season.name}" else "", Modifier.weight(1f).padding(start = 10.dp), color = season.ink, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(if (version >= 0) "꽃줄 ${tending.lines}/${bed.goal} · ${season.name.substringBefore(' ')}" else "", Modifier.weight(1f).padding(start = 10.dp), color = season.ink, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Tool(if (soundOn) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff, if (soundOn) "소리 끄기" else "소리 켜기", season.ink, setSound)
             Tool(Icons.Outlined.GridView, "꽃 피운 텃밭 보기", season.ink, album)
         }

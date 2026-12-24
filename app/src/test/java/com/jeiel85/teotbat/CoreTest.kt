@@ -93,7 +93,7 @@ class CoreTest {
     @Test fun `help sets trays down where they fit and finishes every bed`() = beds.forEach { b ->
         val t = Tending(b); var steps = 0; var swaps = 0
         while (!t.done) { val h = t.hint(); if (h == null) { t.swap(); swaps++ } else { assertTrue(t.fits(t.trays[h.first]!!, h.second)); t.place(h.first, h.second) }; assertTrue(++steps < 400) }
-        assertTrue(t.lines >= b.goal); assertTrue("bed ${b.number}: $swaps swaps in $steps steps", swaps <= steps / 4)
+        assertTrue(t.lines >= b.goal); println("bed ${b.number}: $steps steps, $swaps swaps"); assertTrue("bed ${b.number}: $swaps swaps in $steps steps", swaps <= steps / 10)
     }
 
     @Test fun `a bed comes back from its log, and a log that could not have been played is not used`() {

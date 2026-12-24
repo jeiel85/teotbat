@@ -11,7 +11,7 @@ class Piece(val id: Int, rows: String) {
 }
 
 /**
- * Garden bed [number]: a square bed with a few seedlings already in, and trays of seedlings that come three at a time. A row or a column that is full blooms and is cleared;
+ * Garden bed [number]: a square bed with a nearly full row or two of seedlings at its foot, and trays of seedlings that come three at a time. A row or a column that is full blooms and is cleared;
  * the bed is done when [goal] lines have bloomed. The number seeds the bed and its trays, so they are the same for everyone.
  */
 class Bed(val number: Int) {
@@ -19,17 +19,20 @@ class Bed(val number: Int) {
     val goal = (3 + number / 2).coerceAtMost(14)
     /** What grows in every cell at the start: 0 for bare earth, else a kind of plant from 1. */
     val start: IntArray
-    private val pool = PIECES.filter { it.size <= (if (number <= 2) 3 else if (number <= 6) 4 else 9) && it.wide <= side - 2 && it.tall <= side - 2 }
+    /** The trays that can come: bigger ones on later beds, and the big ones half as often as the small. */
+    private val pool = PIECES.filter { it.size <= (if (number <= 2) 3 else if (number <= 6) 4 else if (number <= 15) 5 else 9) && it.wide <= side - 2 && it.tall <= side - 2 }.flatMap { p -> List(if (p.size >= 5) 1 else 2) { p } }
 
     val cells get() = side * side
 
     init {
         val random = Random(number * 7919L + 61)
         start = IntArray(cells)
-        // A few seedlings stand in the bed already, the same on the left as on the right, and never a whole line of them.
-        repeat((3 + number / 2).coerceAtMost(cells / 6)) {
-            val x = random.nextInt(side / 2); val y = random.nextInt(side); val kind = 1 + random.nextInt(KINDS)
-            if ((0 until side).count { start[y * side + it] != 0 } < side - 3) { start[y * side + x] = kind; start[y * side + side - 1 - x] = kind }
+        // A row or two at the foot of the bed stand nearly full already, the same on the left as on the right, so that the first lines are soon in bloom.
+        // The rest of the bed is bare: every tray finds room at the start.
+        val rows = if (number <= 2) 1 else if (number <= 12) 2 else 2 + number % 2
+        for (y in side - rows until side) {
+            val half = (side + 1) / 2; val gaps = HashSet<Int>(); repeat(1 + random.nextInt(2)) { gaps += random.nextInt(half) }
+            for (x in 0 until half) if (x !in gaps) { val kind = 1 + random.nextInt(KINDS); start[y * side + x] = kind; start[y * side + side - 1 - x] = kind }
         }
     }
 
